@@ -141,9 +141,8 @@ function spawnAnimal(forceType){
  const choice=forceType||document.getElementById("animalType")?.value||"random";
  const typeIndex=choice==="wolf"?0:choice==="bear"?1:choice==="boar"?2:choice==="tiger"?3:Math.floor(Math.random()*animalTypes.length);
  const type=animalTypes[typeIndex],materials=animalMaterials[typeIndex],a=new THREE.Group(),legs=[];
- // Keep detailed models for the 150 animals visible on screen. Further animals remain
- // lightweight logical pursuers, preventing 1000 full 3D rigs from overwhelming mobile GPUs.
- if(animals.length<30){
+ // Every spawned animal receives a visible 3D model, including animals 31–100.
+
   const bodyAnimal=ball(a,materials.fur,0,.92,0,.64*type.scale,.48*type.scale,1.0*type.scale);bodyAnimal.castShadow=true;
   ball(a,materials.belly,0,.68,.12,.43*type.scale,.23*type.scale,.62*type.scale);
   ball(a,materials.fur,0,1.25,.78*type.scale,.4*type.scale,.36*type.scale,.43*type.scale);
@@ -153,7 +152,6 @@ function spawnAnimal(forceType){
   for(const side of [-1,1])for(const z of [-.58,.58]){const leg=new THREE.Group();leg.position.set(side*.38*type.scale,.52*type.scale,z*type.scale);a.add(leg);const shin=limb(leg,materials.fur,.14*type.scale,.18*type.scale,.52*type.scale);shin.position.y=-.24*type.scale;ball(leg,materials.black,0,-.49*type.scale,.06,.17*type.scale,.11*type.scale,.2*type.scale);legs.push(leg);}
   if(type.name==='トラ'){const stripeMat=mat(0x25201a);for(const side of [-1,1]){for(const z of [-.48,-.08,.32,.68]){const stripe=ball(a,stripeMat,side*.51*type.scale,1.02,z*type.scale,.055,.27,.12);stripe.rotation.z=side*.22;}}}
   const tail=ball(a,materials.fur,0,1.02,-1.0*type.scale,.14,.14,.42*type.scale);tail.rotation.x=-.45;
- }
  a.scale.setScalar(type.scale);const start=findAnimalStart();a.position.set(start.x,terrainHeight(start.x,start.z),start.z);a.visible=true;scene.add(a);animals.push({group:a,legs,phase:Math.random()*6,type:type.name,hitCooldown:0});document.getElementById('animals').textContent=animals.length;
 }
 function maintainMinimumAnimals(){if(gameOn&&!gameOver){while(animals.length<10)spawnAnimal();}}

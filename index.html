@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>BALLOON CHASE V0.9</title><style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8fc5e8;font-family:system-ui,-apple-system,sans-serif;touch-action:none}canvas{display:block}#hud{position:fixed;top:env(safe-area-inset-top,8px);left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;color:white;text-shadow:0 2px 4px #234;font-weight:800} .pill{background:#102a3dcc;border:1px solid #ffffff55;border-radius:14px;padding:8px 12px;font-size:14px}#hint{position:fixed;top:58px;left:50%;transform:translateX(-50%);color:white;text-shadow:0 2px 4px #123;font-size:12px;white-space:nowrap;pointer-events:none}#joy{position:fixed;left:22px;bottom:calc(24px + env(safe-area-inset-bottom));width:142px;height:142px;border-radius:50%;background:#142c3b66;border:2px solid #ffffff99;touch-action:none}#knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:#ffffffdd;border:3px solid #46718c;box-shadow:0 3px 10px #0005;pointer-events:none}#look{position:fixed;right:0;bottom:0;width:48vw;height:58vh;touch-action:none}#actions{position:fixed;right:14px;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:9px;pointer-events:auto}button{border:1px solid #ffffffaa;background:#102a3ddd;color:white;border-radius:14px;padding:11px 13px;font-weight:800;font-size:13px;box-shadow:0 3px 10px #0004}#start{position:fixed;inset:0;background:#102b3bdc;display:grid;place-items:center;color:white;text-align:center;padding:25px}#start .panel{max-width:340px;background:#173d50;border:1px solid #ffffff55;border-radius:22px;padding:24px;box-shadow:0 12px 40px #0006}#start h1{font-size:27px;margin:0 0 10px;letter-spacing:1px}#start p{line-height:1.65;color:#e2f3f8;font-size:14px}#start button{font-size:17px;padding:13px 30px;background:#ffb52e;color:#352100;border:0}#status{position:fixed;left:50%;top:48%;transform:translate(-50%,-50%);font-size:28px;font-weight:900;color:white;text-shadow:0 3px 8px #000;pointer-events:none;display:none}
 #result{position:fixed;inset:0;z-index:20;background:#102b3beF;display:none;place-items:center;color:white;text-align:center;padding:25px}#result .panel{max-width:340px;width:100%;background:#173d50;border:1px solid #ffffff66;border-radius:22px;padding:26px;box-shadow:0 12px 40px #0008}#result h2{font-size:30px;margin:0 0 12px}#result p{line-height:1.7;color:#e2f3f8}#result button{font-size:17px;padding:13px 28px;background:#ffb52e;color:#352100;border:0}</style></head><body>
-<div id="hud"><div class="pill">🎈 <span id="balloons">3</span>　宝箱 <span id="chests">0</span>/30</div><div class="pill">動物 <span id="animals">0</span></div></div><div id="hint">移動：十字キー　視点：W / A / S / D　スマホ：左スティック・右側ドラッグ</div><div id="joy"><div id="knob"></div></div><div id="look"></div><div id="actions"><button id="openChest">宝箱を開ける</button><button id="jump">ジャンプ ⤴</button><button id="rescue">救済＋風船</button><button id="spawn">動物テスト</button></div><div id="status"></div><div id="result"><div class="panel"><h2 id="resultTitle">CLEAR!</h2><p id="resultText"></p><button id="restart">もう一度遊ぶ</button></div></div>
+<div id="hud"><div class="pill">🎈 <span id="balloons">3</span>　宝箱 <span id="chests">0</span>/30</div><div class="pill">動物 <span id="animals">0</span></div></div><div id="hint">移動：十字キー　視点：W / A / S / D　スマホ：左スティック・右側ドラッグ</div><div id="joy"><div id="knob"></div></div><div id="look"></div><div id="actions"><button id="openChest">宝箱を探す</button><button id="jump">ジャンプ ⤴</button><button id="rescue">救済＋風船</button><button id="spawn">動物テスト</button></div><div id="status"></div><div id="result"><div class="panel"><h2 id="resultTitle">CLEAR!</h2><p id="resultText"></p><button id="restart">もう一度遊ぶ</button></div></div>
 <div id="start"><div class="panel"><h1>BALLOON CHASE</h1><p>広大な草原を走り、動物から逃げながら宝箱を探そう。<br>木や岩・建物にはぶつかり、川は橋から渡ろう。宝箱は隠されているぞ。<br><b>PC：十字キーで移動・W/A/S/Dで視点・Eキーで宝箱</b><br><b>スマホ：左スティックで移動・ジャンプボタン</b></p><button id="play">ゲームスタート</button></div></div>
 <script>
 window.addEventListener('error',e=>{const el=document.getElementById('status');if(el){el.textContent='読み込みエラー：ページを再読み込みしてください';el.style.display='block'}});
@@ -23,8 +23,28 @@ for(let i=0;i<10;i++){let h=8+Math.random()*16;let m=new THREE.Mesh(new THREE.Co
 // river crossing the world on z axis; bridge at x=0
 const river=new THREE.Mesh(new THREE.PlaneGeometry(500,13),water);river.rotation.x=-Math.PI/2;river.position.set(0,.06,-18);scene.add(river);
 const bridge=new THREE.Mesh(new THREE.BoxGeometry(17,.7,18),mat(0x92704b));bridge.position.set(0,.35,-18);bridge.castShadow=true;bridge.receiveShadow=true;scene.add(bridge);for(let x of [-8,8]){let rail=new THREE.Mesh(new THREE.BoxGeometry(.35,1.1,18),trunk);rail.position.set(x,1,-18);scene.add(rail)}
-const obstacles=[];function addTree(x,z,s=1){let g=new THREE.Group();let t=new THREE.Mesh(new THREE.CylinderGeometry(.42*s,.58*s,4*s,8),trunk);t.position.y=2*s;t.castShadow=true;t.receiveShadow=true;g.add(t);for(let j=0;j<3;j++){let c=new THREE.Mesh(new THREE.ConeGeometry((2.1-j*.25)*s,3.1*s,8),leaf);c.position.y=(4+j*1.45)*s;c.castShadow=true;c.receiveShadow=true;g.add(c)}for(let j=0;j<3;j++){let puff=new THREE.Mesh(new THREE.SphereGeometry(1.12*s,9,7),leaf);puff.position.set((Math.random()-.5)*1.25*s,(5.0+Math.random()*.8)*s,(Math.random()-.5)*1.1*s);puff.scale.y=.85;puff.castShadow=true;puff.receiveShadow=true;g.add(puff)}g.position.set(x,0,z);scene.add(g);obstacles.push({x,z,r:1.0*s+0.65})}
+const obstacles=[];const warehouses=[];function addTree(x,z,s=1){let g=new THREE.Group();let t=new THREE.Mesh(new THREE.CylinderGeometry(.42*s,.58*s,4*s,8),trunk);t.position.y=2*s;t.castShadow=true;t.receiveShadow=true;g.add(t);for(let j=0;j<3;j++){let c=new THREE.Mesh(new THREE.ConeGeometry((2.1-j*.25)*s,3.1*s,8),leaf);c.position.y=(4+j*1.45)*s;c.castShadow=true;c.receiveShadow=true;g.add(c)}for(let j=0;j<3;j++){let puff=new THREE.Mesh(new THREE.SphereGeometry(1.12*s,9,7),leaf);puff.position.set((Math.random()-.5)*1.25*s,(5.0+Math.random()*.8)*s,(Math.random()-.5)*1.1*s);puff.scale.y=.85;puff.castShadow=true;puff.receiveShadow=true;g.add(puff)}g.position.set(x,0,z);scene.add(g);obstacles.push({x,z,r:1.0*s+0.65})}
 function addRock(x,z,s=1){let m=new THREE.Mesh(new THREE.DodecahedronGeometry(1.5*s,0),rockmat);m.position.set(x,1*s,z);m.scale.set(1.2,.8,1);m.castShadow=true;m.receiveShadow=true;scene.add(m);const fleck=new THREE.Mesh(new THREE.DodecahedronGeometry(.35*s,0),mat(0x9b9d91));fleck.position.set(x+.35*s,1.35*s,z-.25*s);fleck.rotation.set(.4,.7,.2);scene.add(fleck);obstacles.push({x,z,r:1.6*s+.55})}
+function addWarehouse(x,z,scale=1){
+ const g=new THREE.Group(),w=25*scale,d=21*scale,h=8*scale;
+ const concrete=mat(0x858b88),metal=mat(0x59636a),rust=mat(0x8a6041),inside=mat(0x766b58);
+ const floor=new THREE.Mesh(new THREE.BoxGeometry(w,.35,d),inside);floor.position.y=.18;floor.receiveShadow=true;g.add(floor);
+ // warehouse is an enterable shell: open front doorway, side walls and rear wall
+ const left=new THREE.Mesh(new THREE.BoxGeometry(.55,h,d),concrete);left.position.set(-w/2,h/2+.35,0);g.add(left);
+ const right=left.clone();right.position.x=w/2;g.add(right);
+ const back=new THREE.Mesh(new THREE.BoxGeometry(w,h,.55),concrete);back.position.set(0,h/2+.35,-d/2);g.add(back);
+ const frontL=new THREE.Mesh(new THREE.BoxGeometry((w-8*scale)/2,h,.55),concrete);frontL.position.set(-(w+8*scale)/4,h/2+.35,d/2);g.add(frontL);
+ const frontR=frontL.clone();frontR.position.x=(w+8*scale)/4;g.add(frontR);
+ const lintel=new THREE.Mesh(new THREE.BoxGeometry(8*scale,1.7*scale,.65),metal);lintel.position.set(0,h-.45*scale,d/2);g.add(lintel);
+ const roof=new THREE.Mesh(new THREE.BoxGeometry(w+1,.65*scale,d+1),metal);roof.position.y=h+.65;roof.castShadow=true;g.add(roof);
+ for(let i=-2;i<=2;i++){const beam=new THREE.Mesh(new THREE.BoxGeometry(.22,.35,d),rust);beam.position.set(i*w/5,h+.25,0);g.add(beam)}
+ // interior shelving, crates and overhead lights
+ for(const side of [-1,1]){const shelf=new THREE.Mesh(new THREE.BoxGeometry(2.1*scale,3.4*scale,7*scale),rust);shelf.position.set(side*8*scale,2.05*scale,-2*scale);g.add(shelf);for(let level=0;level<3;level++){const plank=new THREE.Mesh(new THREE.BoxGeometry(2.3*scale,.16,7.3*scale),inside);plank.position.set(side*8*scale,(.9+level*1.1)*scale,-2*scale);g.add(plank)}}
+ for(let i=0;i<5;i++){const crate=new THREE.Mesh(new THREE.BoxGeometry(1.8*scale,1.6*scale,1.8*scale),i%2?rust:inside);crate.position.set((-2+i)*1.45*scale,.98*scale,-5*scale);crate.castShadow=true;g.add(crate)}
+ for(const px of [-5,5]){const lamp=new THREE.Mesh(new THREE.BoxGeometry(1.2*scale,.16,.35*scale),mat(0xffe2a0));lamp.position.set(px,h-.2,-1);g.add(lamp)}
+ g.position.set(x,0,z);scene.add(g);
+ warehouses.push({x,z,halfW:w/2,halfD:d/2,doorHalf:4*scale});
+}
 function addBuilding(x,z,kind=0){
  const g=new THREE.Group(),wall=mat([0xb9a17b,0x8d9694,0xc2b28f,0x9b7656][kind%4]),roof=mat([0x65463a,0x4c5660,0x75443b,0x555047][kind%4]),trim=mat(0x49382b),glass=new THREE.MeshStandardMaterial({color:0x8bd1e4,roughness:.2,metalness:.12});
  const w=kind===1?9:7.5,d=kind===1?7:6.5,h=kind===2?4.2:5;
@@ -39,6 +59,7 @@ function addBuilding(x,z,kind=0){
 }
 const buildingSpots=[[-58,-62], [55,-76], [-88,38], [72,62], [-24,92], [104,12]];
 for(let i=0;i<buildingSpots.length;i++){let [bx,bz]=buildingSpots[i];for(let n=0;n<18&&obstacles.some(o=>Math.hypot(bx-o.x,bz-o.z)<o.r+8);n++){bx+=n%2?8:-8;bz+=n%3?7:-7;}if(Math.abs(bz+18)>13)addBuilding(bx,bz,i%4);}
+addWarehouse(-118,78,1);addWarehouse(118,-105,1.12);addWarehouse(12,142,.9);
 
 for(let i=0;i<65;i++){let x=(Math.random()-.5)*210,z=(Math.random()-.5)*210;if(Math.abs(z+18)<12&&Math.abs(x)<12)continue;if(Math.hypot(x,z)<13)continue;addTree(x,z,.65+Math.random()*.65)}for(let i=0;i<18;i++){let x=(Math.random()-.5)*180,z=(Math.random()-.5)*180;if(Math.abs(z+18)<12&&Math.abs(x)<12)continue;addRock(x,z,.5+Math.random()*.8)}
 // character: custom stylized human model, animated limbs
@@ -46,10 +67,17 @@ const player=new THREE.Group();scene.add(player);player.position.set(0,0,12);con
 function ball(parent,color,x,y,z,sx,sy,sz){let m=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),color);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;parent.add(m);return m}
 function limb(parent,material,r1,r2,len){let m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,len,10),material);m.castShadow=true;parent.add(m);return m}
 // torso / head / hair / face
-let torso=new THREE.Mesh(new THREE.CapsuleGeometry(.55,.85,5,10),shirt);torso.position.y=2.15;torso.castShadow=true;torso.receiveShadow=true;body.add(torso);let neck=limb(body,skin,.17,.18,.25);neck.position.y=2.85;let head=ball(body,skin,0,3.28,0,.48,.57,.44);let hair=ball(body,dark,0,3.58,-.08,.49,.35,.46);ball(body,white,-.18,3.31,.39,.075,.065,.045);ball(body,white,.18,3.31,.39,.075,.065,.045);ball(body,dark,-.18,3.31,.43,.032,.04,.022);ball(body,dark,.18,3.31,.43,.032,.04,.022);ball(body,skin,0,3.12,.43,.075,.045,.045);
+let torso=new THREE.Mesh(new THREE.CapsuleGeometry(.53,.82,7,14),shirt);torso.position.y=2.15;torso.castShadow=true;torso.receiveShadow=true;body.add(torso);
+let jacketL=new THREE.Mesh(new THREE.BoxGeometry(.2,1.18,.58),dark);jacketL.position.set(-.29,2.2,.02);jacketL.rotation.z=-.08;body.add(jacketL);let jacketR=jacketL.clone();jacketR.position.x=.29;jacketR.rotation.z=.08;body.add(jacketR);
+let collar=new THREE.Mesh(new THREE.ConeGeometry(.22,.28,4),white);collar.position.set(0,2.72,.22);collar.rotation.x=.2;body.add(collar);
+let neck=limb(body,skin,.17,.18,.25);neck.position.y=2.85;let head=ball(body,skin,0,3.28,0,.48,.57,.44);let hair=ball(body,dark,0,3.58,-.08,.5,.34,.46);
+let fringe=ball(body,dark,0,3.48,.34,.39,.17,.17);fringe.rotation.x=-.18;
+for(const side of [-1,1]){ball(body,skin,side*.48,3.25,0,.11,.17,.12);ball(body,white,side*.18,3.31,.39,.08,.065,.045);ball(body,dark,side*.18,3.31,.43,.035,.043,.025);ball(body,skin,side*.06,3.16,.43,.055,.07,.06)}
+ball(body,skin,0,3.19,.48,.075,.09,.09);
+let mouth=new THREE.Mesh(new THREE.BoxGeometry(.13,.025,.025),mat(0x8e4e49));mouth.position.set(0,3.02,.455);body.add(mouth);
 let backpack=new THREE.Mesh(new THREE.BoxGeometry(.78,.9,.38),dark);backpack.position.set(0,2.2,-.56);backpack.castShadow=true;body.add(backpack);
 const balloonColors=[0xff4545,0xffd34e,0x4d9dff];for(let i=0;i<3;i++){let b=ball(body,mat(balloonColors[i],.3), (i-1)*.48,3.45,-.85,.28,.36,.28);let string=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.55,5),white);string.position.set((i-1)*.48,3.05,-.85);body.add(string)}
-const legs=[],arms=[];for(let side of [-1,1]){let leg=new THREE.Group();leg.position.set(side*.25,1.45,0);body.add(leg);let thigh=limb(leg,pants,.19,.22,.75);thigh.position.y=-.35;let foot=ball(leg,shoe,0,-.78,.13,.2,.13,.34);legs.push(leg);let arm=new THREE.Group();arm.position.set(side*.58,2.55,0);body.add(arm);let upper=limb(arm,shirt,.14,.18,.65);upper.rotation.z=side*.18;upper.position.y=-.32;let hand=ball(arm,skin,side*.04,-.68,.03,.14,.14,.14);arms.push(arm)}
+const legs=[],arms=[];for(let side of [-1,1]){let leg=new THREE.Group();leg.position.set(side*.25,1.45,0);body.add(leg);let thigh=limb(leg,pants,.19,.22,.75);thigh.position.y=-.35;let knee=ball(leg,pants,0,-.68,.01,.17,.17,.18);let shin=limb(leg,pants,.14,.16,.48);shin.position.set(0,-.94,0);let foot=ball(leg,shoe,0,-1.22,.18,.22,.13,.36);legs.push(leg);let arm=new THREE.Group();arm.position.set(side*.58,2.55,0);body.add(arm);let upper=limb(arm,shirt,.14,.18,.65);upper.rotation.z=side*.18;upper.position.y=-.32;let cuff=ball(arm,shirt,side*.04,-.62,.03,.15,.14,.15);let hand=ball(arm,skin,side*.04,-.78,.03,.14,.14,.14);arms.push(arm)}
 // treasure chests: wooden body, domed lid, gold fittings and a visible treasure beacon
 const chests=[];const wood=mat(0x75421f),woodLight=mat(0x9a5a2a),goldMetal=mat(0xf4c34f),iron=mat(0x3c4650);
 function addChest(x,z){
@@ -61,7 +89,7 @@ function addChest(x,z){
  const front=new THREE.Mesh(new THREE.BoxGeometry(.22,.3,.07),goldMetal);front.position.set(0,.72,.49);g.add(front);
  const lock=new THREE.Mesh(new THREE.CircleGeometry(.065,10),iron);lock.position.set(0,.73,.535);g.add(lock);
  const ring=new THREE.Mesh(new THREE.TorusGeometry(1.0,.055,5,16),goldMetal);ring.rotation.x=Math.PI/2;ring.position.y=.035;g.add(ring);
- const beacon=new THREE.Mesh(new THREE.ConeGeometry(.22,.7,6),goldMetal);beacon.position.y=1.85;g.add(beacon);
+ const beacon=new THREE.Mesh(new THREE.ConeGeometry(.22,.7,6),goldMetal);beacon.position.y=1.85;beacon.visible=false;g.add(beacon);
  g.position.set(x,0,z);scene.add(g);chests.push({group:g,x,z,opened:false});
 }
 // Place chests only on dry, walkable land: never in the river or inside obstacles.
@@ -70,12 +98,14 @@ function findDryChestSpot(){
   const x=(Math.random()-.5)*180,z=(Math.random()-.5)*180;
   if(Math.abs(z+18)<10.5)continue; // keep the entire river and bridge approach chest-free
   if(Math.hypot(x-player.position.x,z-player.position.z)<12)continue;
-  if(obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.65))continue;
+  if(obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<Math.max(.45,o.r-.35)))continue;
   return {x,z};
  }
  return {x:35+Math.random()*30,z:35+Math.random()*30};
 }
-for(let i=0;i<52;i++){const spot=findDryChestSpot();addChest(spot.x,spot.z)}
+for(let i=0;i<88;i++){const spot=findDryChestSpot();addChest(spot.x,spot.z)}
+// Deliberately hidden warehouse loot: several chests inside each accessible warehouse.
+for(const wh of warehouses){for(let i=0;i<5;i++){const x=wh.x+(Math.random()-.5)*(wh.halfW-5),z=wh.z+(Math.random()-.5)*(wh.halfD-5);addChest(x,z)}}
 // recognizable low-poly animals: wolf, bear and wild boar, with articulated legs
 const animals=[];
 function findAnimalStart(){for(let n=0;n<180;n++){const angle=Math.random()*Math.PI*2,rad=23+Math.random()*22,x=player.position.x+Math.cos(angle)*rad,z=player.position.z+Math.sin(angle)*rad;if(Math.abs(z+18)<8.2&&Math.abs(x)>8.8)continue;if(Math.abs(z+18)<7.2)continue;if(obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+1.8))continue;return {x,z}}return {x:player.position.x+28,z:player.position.z+28};}
@@ -111,9 +141,12 @@ addEventListener('blur',()=>{for(const k of controlKeys)keys[k]=false;joyX=joyY=
 let lookId=null,lastX=0,lastY=0,yaw=0,pitch=.22;const look=document.getElementById('look');look.addEventListener('pointerdown',e=>{lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;look.setPointerCapture(lookId)});look.addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;let dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.006;pitch=THREE.MathUtils.clamp(pitch+dy*.003,-.05,.75)});function endLook(e){if(e.pointerId===lookId)lookId=null}look.addEventListener('pointerup',endLook);look.addEventListener('pointercancel',endLook);
 function blocked(nx,nz){ // river collision except bridge
 if(Math.abs(nz+18)<7.1 && Math.abs(nx)>8.8)return true;
+for(const wh of warehouses){const dx=nx-wh.x,dz=nz-wh.z;if(Math.abs(dx)<wh.halfW-.35&&Math.abs(dz)<wh.halfD-.35){const atSide=Math.abs(dx)>wh.halfW-.9;const atBack=dz< -wh.halfD+.9;const atFront=dz>wh.halfD-.9&&Math.abs(dx)>wh.doorHalf;if(atSide||atBack||atFront)return true}}
 for(const o of obstacles){let dx=nx-o.x,dz=nz-o.z;if(dx*dx+dz*dz<o.r*o.r)return true}return false}
 let clock=new THREE.Clock(),walk=0;function showStatus(t){let el=document.getElementById('status');el.textContent=t;el.style.display='block';setTimeout(()=>el.style.display='none',1600)}
-function openChest(){let nearest=null,d=3.3;for(let c of chests){if(c.opened)continue;let dd=Math.hypot(player.position.x-c.x,player.position.z-c.z);if(dd<d){d=dd;nearest=c}}if(!nearest){showStatus('宝箱の近くに行こう！');return}nearest.opened=true;nearest.group.rotation.z=-.3;nearest.group.position.y=.15;found++;updateHUD();if(Math.random()<.4){spawnAnimal();showStatus('ハズレ！動物が出現！')}else{if(Math.random()<.25){balloons=Math.min(8,balloons+1);updateHUD();showStatus('🎈 風船を獲得！')}else showStatus('宝箱発見！ +1')}if(found>=30){endGame(true);}}
+function nearestChest(){let nearest=null,d=3.5;for(const c of chests){if(c.opened)continue;const dd=Math.hypot(player.position.x-c.x,player.position.z-c.z);if(dd<d){d=dd;nearest=c}}return nearest}
+function refreshChestPrompt(){const b=document.getElementById('openChest'),c=nearestChest();b.textContent=c?'開ける！':'宝箱を探す';b.style.background=c?'#b87918dd':'#102a3ddd';}
+function openChest(){const nearest=nearestChest();if(!nearest){showStatus('宝箱の近くまで移動してね！');return}nearest.opened=true;nearest.group.rotation.z=-.3;nearest.group.position.y=.15;found++;updateHUD();refreshChestPrompt();if(Math.random()<.4){spawnAnimal();showStatus('ハズレ！動物が出現！')}else{if(Math.random()<.25){balloons=Math.min(8,balloons+1);updateHUD();showStatus('🎈 風船を獲得！')}else showStatus('宝箱発見！ +1')}if(found>=30){endGame(true);}}
 document.getElementById('openChest').onclick=openChest;document.getElementById('jump').addEventListener('pointerdown',e=>{e.preventDefault();jump()});document.getElementById('jump').addEventListener('click',jump);document.getElementById('rescue').onclick=()=>{balloons=Math.min(8,balloons+1);for(let i=animals.length-1;i>=Math.max(0,animals.length-2);i--){scene.remove(animals[i].group);animals.splice(i,1)}document.getElementById('animals').textContent=animals.length;updateHUD();showStatus('救済発動！')};document.getElementById('spawn').onclick=spawnAnimal;
 function endGame(clear){gameOver=true;const panel=document.getElementById('result');document.getElementById('resultTitle').textContent=clear?'🎉 CLEAR!':'GAME OVER';document.getElementById('resultText').textContent=clear?'隠された宝箱を30個発見した！おめでとう！':'風船がなくなった！もう一度挑戦しよう。';panel.style.display='grid';}
 function restartGame(){gameOver=true;balloons=3;found=0;for(const item of animals)scene.remove(item.group);animals.length=0;for(const chest of chests){chest.opened=false;chest.group.position.y=0;chest.group.rotation.set(0,0,0);}player.position.set(0,0,12);jumpY=0;jumpVelocity=0;player.rotation.set(0,0,0);yaw=0;pitch=.22;joyX=joyY=0;knob.style.transform='translate(0,0)';for(const k of controlKeys)keys[k]=false;document.getElementById('animals').textContent='0';updateHUD();document.getElementById('result').style.display='none';gameOn=true;gameOver=false;spawnAnimal();spawnAnimal();showStatus('再スタート！');}
@@ -125,6 +158,6 @@ for(let item of animals){let a=item.group;let dir=new THREE.Vector3(player.posit
 }
 // WASD camera controls: A/D orbit horizontally, W/S raise/lower the view.
 if(keys['a'])yaw+=dt*1.65;if(keys['d'])yaw-=dt*1.65;if(keys['w'])pitch=THREE.MathUtils.clamp(pitch+dt*.85,-.05,.85);if(keys['s'])pitch=THREE.MathUtils.clamp(pitch-dt*.85,-.05,.85);
-let target=new THREE.Vector3(player.position.x,2,player.position.z);let camOffset=new THREE.Vector3(Math.sin(yaw)*10,5+pitch*8,Math.cos(yaw)*10);camera.position.lerp(new THREE.Vector3(player.position.x+camOffset.x,player.position.y+camOffset.y,player.position.z+camOffset.z),.12);camera.lookAt(player.position.x,2.1,player.position.z);
+refreshChestPrompt();let target=new THREE.Vector3(player.position.x,2,player.position.z);let camOffset=new THREE.Vector3(Math.sin(yaw)*10,5+pitch*8,Math.cos(yaw)*10);camera.position.lerp(new THREE.Vector3(player.position.x+camOffset.x,player.position.y+camOffset.y,player.position.z+camOffset.z),.12);camera.lookAt(player.position.x,2.1,player.position.z);
 renderer.render(scene,camera)}animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>

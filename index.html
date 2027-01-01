@@ -8,8 +8,12 @@
 window.addEventListener('error',e=>{const el=document.getElementById('status');if(el){el.textContent='読み込みエラー：ページを再読み込みしてください';el.style.display='block'}});
 window.addEventListener('unhandledrejection',()=>{const el=document.getElementById('status');if(el){el.textContent='3Dエンジンの読み込みに失敗しました。通信を確認してください';el.style.display='block'}});
 </script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/FBXLoader.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x91c9ec);scene.fog=new THREE.Fog(0x91c9ec,125,340);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,700);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.shadowMap.autoUpdate=true;document.body.appendChild(renderer.domElement);
@@ -64,6 +68,47 @@ addWarehouse(-158,132,1.42);addWarehouse(164,-148,1.32);addWarehouse(18,196,1.18
 for(let i=0;i<185;i++){let x=(Math.random()-.5)*450,z=(Math.random()-.5)*450;if(Math.abs(z+18)<12)continue;if(Math.hypot(x,z)<13)continue;if(warehouses.some(w=>Math.abs(x-w.x)<w.halfW+4&&Math.abs(z-w.z)<w.halfD+4))continue;addTree(x,z,.65+Math.random()*.65)}for(let i=0;i<58;i++){let x=(Math.random()-.5)*430,z=(Math.random()-.5)*430;if(Math.abs(z+18)<12)continue;if(warehouses.some(w=>Math.abs(x-w.x)<w.halfW+3&&Math.abs(z-w.z)<w.halfD+3))continue;addRock(x,z,.5+Math.random()*.8)}
 // character: custom stylized human model, animated limbs
 const player=new THREE.Group();scene.add(player);player.position.set(0,terrainHeight(0,12),12);const body=new THREE.Group();player.add(body);
+ // Realistic Ara 3D character (FBX). Keep the original character as a safe fallback.
+ const realisticCharacterRoot=new THREE.Group();player.add(realisticCharacterRoot);realisticCharacterRoot.visible=false;
+ let characterMixer=null,characterActions={},activeCharacterAction=null,realCharacterLoaded=false;
+ function playCharacterAction(kind,fade=.18){
+   if(!characterMixer)return;
+   const wanted=characterActions[kind]||characterActions.idle||characterActions.first;
+   if(!wanted||wanted===activeCharacterAction)return;
+   if(activeCharacterAction){activeCharacterAction.fadeOut(fade);}
+   wanted.reset().fadeIn(fade).play();activeCharacterAction=wanted;
+ }
+ const fbxLoader=new FBXLoader();
+ fbxLoader.load('./Athletic_man.fbx',(model)=>{
+   model.updateMatrixWorld(true);
+   const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+   if(!Number.isFinite(size.y)||size.y<.01)throw new Error('FBX model bounds are invalid');
+   const scale=3.55/size.y;
+   model.scale.setScalar(scale);
+   model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+   model.traverse((node)=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;if(node.material){const materials=Array.isArray(node.material)?node.material:[node.material];for(const material of materials){if(material.map)material.map.colorSpace=THREE.SRGBColorSpace;material.needsUpdate=true;}}}});
+   realisticCharacterRoot.add(model);
+   if(model.animations&&model.animations.length){
+     characterMixer=new THREE.AnimationMixer(model);
+     const clips=model.animations;
+     const makeAction=(clip)=>characterMixer.clipAction(clip);
+     const idleClip=clips.find(c=>/idle|stand|breath/i.test(c.name));
+     const walkClip=clips.find(c=>/walk|run|jog/i.test(c.name));
+     const jumpClip=clips.find(c=>/jump/i.test(c.name));
+     characterActions.first=makeAction(clips[0]);
+     if(idleClip)characterActions.idle=makeAction(idleClip);
+     if(walkClip)characterActions.walk=makeAction(walkClip);
+     if(jumpClip)characterActions.jump=makeAction(jumpClip);
+     playCharacterAction('idle',0);
+   }
+   realCharacterLoaded=true;
+   realisticCharacterRoot.visible=selectedGender==='male';
+   body.visible=selectedGender!=='male';
+   console.info('BALLOON CHASE: realistic FBX character loaded',size,model.animations?.map(c=>c.name)||[]);
+ },undefined,(error)=>{
+   console.error('BALLOON CHASE FBX load failed; using original character.',error);
+   realisticCharacterRoot.visible=false;body.visible=true;
+ });
 function ball(parent,color,x,y,z,sx,sy,sz){let m=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),color);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;parent.add(m);return m}
 function limb(parent,material,r1,r2,len){let m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,len,10),material);m.castShadow=true;parent.add(m);return m}
 // torso / head / hair / face
@@ -172,7 +217,7 @@ function spawnAnimal(forceType){
  a.scale.setScalar(type.scale);const start=findAnimalStart();a.position.set(start.x,terrainHeight(start.x,start.z),start.z);a.visible=true;scene.add(a);animals.push({group:a,legs,phase:Math.random()*6,type:type.name,typeKey:type.key,spec:type,hitCooldown:0,specialCooldown:1.5+Math.random()*2,specialTimer:0});document.getElementById('animals').textContent=animals.length;
 }
 function maintainMinimumAnimals(){if(gameOn&&!gameOver){while(animals.length<10)spawnAnimal();}}
-let balloons=3,rescueBalloons=0,found=0,gameOn=false,gameOver=false,selectedGender="male",cageTimer=0,dashTimer=0;function setGender(g){selectedGender=g;body.scale.set(g==="female"?.94:1,g==="female"?1.02:1,g==="female"?.96:1);ponytail.visible=false;femaleLook.visible=g==="female";head.scale.set(g==="female"?.44:.48,g==="female"?.56:.57,g==="female"?.4:.44);jaw.visible=g!=="female";mouth.visible=g!=="female";torso.visible=g!=="female";jacketL.visible=g!=="female";jacketR.visible=g!=="female";collar.visible=g!=="female";hair.visible=g!=="female";fringe.visible=g!=="female";shirt.color.set(g==="female"?0x9b4c91:0x2874a5);pants.color.set(g==="female"?0x4a355f:0x273c5b);document.getElementById("maleChoice").classList.toggle("selected",g==="male");document.getElementById("femaleChoice").classList.toggle("selected",g==="female");}let jumpY=0,jumpVelocity=0;function jump(){if(gameOn&&!gameOver&&cageTimer<=0&&jumpY<=0.02)jumpVelocity=9.5;}function updateHUD(){document.getElementById('balloons').textContent=balloons;document.getElementById('chests').textContent=found;document.getElementById('chestTotal').textContent=chestTarget}
+let balloons=3,rescueBalloons=0,found=0,gameOn=false,gameOver=false,selectedGender="male",cageTimer=0,dashTimer=0;function setGender(g){selectedGender=g;body.scale.set(g==="female"?.94:1,g==="female"?1.02:1,g==="female"?.96:1);ponytail.visible=false;femaleLook.visible=g==="female";head.scale.set(g==="female"?.44:.48,g==="female"?.56:.57,g==="female"?.4:.44);jaw.visible=g!=="female";mouth.visible=g!=="female";torso.visible=g!=="female";jacketL.visible=g!=="female";jacketR.visible=g!=="female";collar.visible=g!=="female";hair.visible=g!=="female";fringe.visible=g!=="female";shirt.color.set(g==="female"?0x9b4c91:0x2874a5);pants.color.set(g==="female"?0x4a355f:0x273c5b);document.getElementById("maleChoice").classList.toggle("selected",g==="male");document.getElementById("femaleChoice").classList.toggle("selected",g==="female");realisticCharacterRoot.visible=realCharacterLoaded&&g==="male";body.visible=!(realCharacterLoaded&&g==="male");}let jumpY=0,jumpVelocity=0;function jump(){if(gameOn&&!gameOver&&cageTimer<=0&&jumpY<=0.02)jumpVelocity=9.5;}function updateHUD(){document.getElementById('balloons').textContent=balloons;document.getElementById('chests').textContent=found;document.getElementById('chestTotal').textContent=chestTarget}
 // joystick pointer
 const joy=document.getElementById('joy'),knob=document.getElementById('knob');let joyId=null,joyX=0,joyY=0;
 // Keyboard: arrow keys move the player; WASD controls camera view only.
@@ -201,7 +246,7 @@ function restartGame(){gameOver=true;balloons=3;rescueBalloons=0;cageTimer=0;das
 document.getElementById("continueGame").addEventListener("click",continueAfterPunishment);document.getElementById("restart").addEventListener("click",restartGame);document.getElementById("backToTop").addEventListener("click",()=>{gameOn=false;gameOver=false;rescueBalloons=0;for(const item of animals)scene.remove(item.group);animals.length=0;document.getElementById("animals").textContent="0";balloons=3;found=0;player.position.set(0,terrainHeight(0,12),12);jumpY=0;jumpVelocity=0;yaw=0;pitch=.22;joyX=joyY=0;knob.style.transform="translate(0,0)";updateHUD();document.getElementById("result").style.display="none";document.getElementById("start").style.display="grid";showStatus("");});
 function startGame(){if(gameOn)return;const count=Number(document.getElementById("animalCount").value);chestTarget=Number(document.getElementById("chestCount").value);randomizeChests();found=0;balloons=3;rescueBalloons=0;cageTimer=0;dashTimer=0;updateHUD();document.getElementById("start").style.display="none";gameOn=true;gameOver=false;document.getElementById("play").blur();for(let i=0;i<count;i++)spawnAnimal();showStatus(count+"頭スタート！")};
 document.getElementById("maleChoice").onclick=()=>setGender("male");document.getElementById("femaleChoice").onclick=()=>setGender("female");if(matchMedia("(pointer:coarse)").matches)document.getElementById("pcHint").style.display="none";const playButton=document.getElementById("play");playButton.addEventListener('click',startGame);playButton.addEventListener('pointerup',e=>{e.preventDefault();startGame()});
-let frameCounter=0;function animate(){requestAnimationFrame(animate);frameCounter++;let dt=Math.min(clock.getDelta(),.04);waterTex.offset.x=(waterTex.offset.x+dt*.012)%1;if(gameOn&&!gameOver){cageTimer=Math.max(0,cageTimer-dt);humanCage.visible=cageTimer>0;dashTimer=Math.max(0,dashTimer-dt);jumpVelocity-=22*dt;jumpY=Math.max(0,jumpY+jumpVelocity*dt);if(jumpY===0)jumpVelocity=0;player.position.y=terrainHeight(player.position.x,player.position.z)+jumpY;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));let right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let kx=(keys['arrowright']?1:0)-(keys['arrowleft']?1:0);let ky=(keys['arrowup']?1:0)-(keys['arrowdown']?1:0);let ix=THREE.MathUtils.clamp(joyX+kx,-1,1),iy=THREE.MathUtils.clamp(joyY-ky,-1,1);let move=forward.clone().multiplyScalar(-iy).add(right.clone().multiplyScalar(ix));let moving=move.lengthSq()>.015;if(moving&&cageTimer<=0){move.normalize();let speed=10.5*(dashTimer>0?1.3:1);let nx=player.position.x+move.x*speed*dt,nz=player.position.z+move.z*speed*dt;if(!blocked(nx,player.position.z,player.position.x,player.position.z,true))player.position.x=nx;if(!blocked(player.position.x,nz,player.position.x,player.position.z,true))player.position.z=nz;player.rotation.y=Math.atan2(move.x,move.z);walk+=dt*10}legs.forEach((l,i)=>l.rotation.x=moving?Math.sin(walk+i*Math.PI)*.65:0);arms.forEach((a,i)=>a.rotation.x=moving?Math.sin(walk+i*Math.PI+Math.PI)*.5:0);
+let frameCounter=0;function animate(){requestAnimationFrame(animate);frameCounter++;let dt=Math.min(clock.getDelta(),.04);waterTex.offset.x=(waterTex.offset.x+dt*.012)%1;if(gameOn&&!gameOver){cageTimer=Math.max(0,cageTimer-dt);humanCage.visible=cageTimer>0;dashTimer=Math.max(0,dashTimer-dt);jumpVelocity-=22*dt;jumpY=Math.max(0,jumpY+jumpVelocity*dt);if(jumpY===0)jumpVelocity=0;player.position.y=terrainHeight(player.position.x,player.position.z)+jumpY;let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));let right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let kx=(keys['arrowright']?1:0)-(keys['arrowleft']?1:0);let ky=(keys['arrowup']?1:0)-(keys['arrowdown']?1:0);let ix=THREE.MathUtils.clamp(joyX+kx,-1,1),iy=THREE.MathUtils.clamp(joyY-ky,-1,1);let move=forward.clone().multiplyScalar(-iy).add(right.clone().multiplyScalar(ix));let moving=move.lengthSq()>.015;if(moving&&cageTimer<=0){move.normalize();let speed=10.5*(dashTimer>0?1.3:1);let nx=player.position.x+move.x*speed*dt,nz=player.position.z+move.z*speed*dt;if(!blocked(nx,player.position.z,player.position.x,player.position.z,true))player.position.x=nx;if(!blocked(player.position.x,nz,player.position.x,player.position.z,true))player.position.z=nz;player.rotation.y=Math.atan2(move.x,move.z);walk+=dt*10}legs.forEach((l,i)=>l.rotation.x=moving?Math.sin(walk+i*Math.PI)*.65:0);arms.forEach((a,i)=>a.rotation.x=moving?Math.sin(walk+i*Math.PI+Math.PI)*.5:0);if(characterMixer){playCharacterAction(jumpY>0.25?'jump':moving?'walk':'idle');characterMixer.update(dt);}
 for(let animalIndex=0;animalIndex<animals.length;animalIndex++){const item=animals[animalIndex];if((frameCounter&1)&&animalIndex>=30)continue;let a=item.group;item.hitCooldown=Math.max(0,(item.hitCooldown||0)-dt);const spec=item.spec||{speed:3.5,hitRadius:1.7};item.specialCooldown-=dt;if(spec.burst&&item.specialCooldown<=0){item.specialTimer=spec.burstDuration;item.specialCooldown=spec.burstInterval;}item.specialTimer=Math.max(0,item.specialTimer-dt);let dir=new THREE.Vector3(player.position.x-a.position.x,0,player.position.z-a.position.z);let dist=dir.length();if(spec.flee)dir.multiplyScalar(-1);if(dist>0.35){dir.normalize();const speed=spec.speed*(item.specialTimer>0?spec.burst||1:1);let step=speed*dt,nx=a.position.x+dir.x*step,nz=a.position.z+dir.z*step;if(blocked(nx,nz)){const options=[new THREE.Vector3(-dir.z,0,dir.x),new THREE.Vector3(dir.z,0,-dir.x),new THREE.Vector3(dir.x,0,-dir.z),new THREE.Vector3(-dir.x,0,dir.z)];let moved=false;for(const side of options){const tx=a.position.x+(dir.x*.35+side.x*.94)*step,tz=a.position.z+(dir.z*.35+side.z*.94)*step;if(!blocked(tx,tz)){nx=tx;nz=tz;moved=true;break}}if(!moved){item.phase+=dt*2;continue}}a.position.x=nx;a.position.z=nz;a.position.y=terrainHeight(nx,nz);a.rotation.y=Math.atan2(dir.x,dir.z);item.phase+=dt*9;item.legs.forEach((l,i)=>l.rotation.x=Math.sin(item.phase+(i%2)*Math.PI)*.45)}if(dist<(spec.hitRadius||1.7)&&jumpY<2.5&&item.hitCooldown<=0){if(rescueBalloons>0)rescueBalloons--;balloons=Math.max(0,balloons-1);item.hitCooldown=1.25;a.position.x+=(a.position.x-player.position.x)*3.5;a.position.z+=(a.position.z-player.position.z)*3.5;a.position.y=terrainHeight(a.position.x,a.position.z);updateHUD();if(balloons===0){endGame(false)}}}
 }
 // WASD camera controls: A/D orbit horizontally, W/S raise/lower the view.

@@ -8,6 +8,9 @@
 window.addEventListener('error',e=>{const el=document.getElementById('status');if(el){el.textContent='読み込みエラー：ページを再読み込みしてください';el.style.display='block'}});
 window.addEventListener('unhandledrejection',()=>{const el=document.getElementById('status');if(el){el.textContent='3Dエンジンの読み込みに失敗しました。通信を確認してください';el.style.display='block'}});
 </script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/FBXLoader.js';

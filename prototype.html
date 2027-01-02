@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>BALLOON CHASE Prototype</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#102b22;color:white;font-family:system-ui,sans-serif;overflow:hidden}#game{display:block;width:100vw;height:100dvh;touch-action:none}#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;font-weight:800;text-shadow:0 2px 4px #123;pointer-events:none}.pill{background:#102b22bb;padding:8px 12px;border-radius:20px}#controls{position:fixed;bottom:22px;left:0;right:0;display:flex;justify-content:space-around;align-items:center}button{border:0;border-radius:50%;width:72px;height:72px;background:#ffffffdd;color:#173b2b;font-size:28px;font-weight:900;box-shadow:0 4px 0 #739b7d}#overlay{position:fixed;inset:0;background:#09251dcc;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}#panel{max-width:340px;background:#f5f0dc;color:#173b2b;border-radius:24px;padding:26px;box-shadow:0 12px 40px #0008}#panel h1{margin:0 0 10px;font-size:28px}#panel p{line-height:1.6}#start{border-radius:14px;width:auto;height:auto;padding:14px 28px;background:#ffca45;font-size:18px}
+</style></head><body>
+<canvas id="game"></canvas><div id="hud"><span class="pill" id="distance">DIST 0 m</span><span class="pill" id="lives">🎈 × 5</span><span class="pill" id="coins">🪙 0</span></div>
+<div id="controls"><button id="left">◀</button><button id="jump">⬆</button><button id="right">▶</button></div>
+<div id="overlay"><div id="panel"><h1>BALLOON CHASE</h1><p>森の谷を駆け抜けよう！<br>左右で移動、上でジャンプ。<br>丸太や岩を避けてコインを集めよう。</p><button id="start">ゲームスタート</button></div></div>
+<script>
+const c=document.getElementById('game'),x=c.getContext('2d');let W,H,player=1,dist=0,lives=5,coins=0,items=[],running=false,jumping=0,speed=5,spawn=0,last=0;
+function resize(){W=c.width=innerWidth*devicePixelRatio;H=c.height=innerHeight*devicePixelRatio;x.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);W=innerWidth;H=innerHeight}addEventListener('resize',resize);resize();
+function laneX(l,y){let roadW=Math.min(W*.82,520)*(y/H*.7+.3);return W/2+(l-1)*roadW/3}
+function spawnItem(){let lane=Math.floor(Math.random()*3);items.push({lane,y:-30,type:Math.random()<.72?'rock':'coin',hit:false})}
+function draw(){let g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#80c9e9');g.addColorStop(.48,'#c5e5ba');g.addColorStop(1,'#39764a');x.fillStyle=g;x.fillRect(0,0,W,H);
+// distant mountains
+x.fillStyle='#6c9b77';x.beginPath();x.moveTo(0,H*.47);for(let i=0;i<=W;i+=60)x.lineTo(i,H*.32+Math.sin(i*.018)*28);x.lineTo(W,H);x.lineTo(0,H);x.fill();
+// forest edges
+for(let i=0;i<18;i++){let yy=(i*97+dist*2)% (H+80)-40;let s=20+yy/H*28;for(let side of [-1,1]){let xx=W/2+side*(W*.38+yy*.12);x.fillStyle=i%2?'#1d633e':'#2f8050';x.beginPath();x.moveTo(xx,yy-s);x.lineTo(xx-s*.65,yy+s);x.lineTo(xx+s*.65,yy+s);x.fill();}}
+// road
+x.fillStyle='#b9a17b';x.beginPath();x.moveTo(W*.36,H*.36);x.lineTo(W*.64,H*.36);x.lineTo(W*.98,H);x.lineTo(W*.02,H);x.fill();x.strokeStyle='#f2dfad';x.lineWidth=3;x.setLineDash([18,18]);x.beginPath();x.moveTo(W/2,H*.36);x.lineTo(W/2,H);x.stroke();x.setLineDash([]);
+items.forEach(o=>{let yy=o.y,xx=laneX(o.lane,yy),s=15+yy/H*24;if(o.type==='coin'){x.fillStyle='#ffd447';x.beginPath();x.arc(xx,yy,s*.55,0,Math.PI*2);x.fill();x.strokeStyle='#fff0a0';x.lineWidth=3;x.stroke()}else{x.fillStyle='#685849';x.beginPath();x.ellipse(xx,yy,s,s*.65,0,0,Math.PI*2);x.fill();x.fillStyle='#9b8061';x.beginPath();x.ellipse(xx-s*.2,yy-s*.2,s*.4,s*.18,0,0,Math.PI*2);x.fill();}});
+let px=laneX(player,H*.83),py=H*.82-jumping; x.fillStyle='#e84f68';x.beginPath();x.arc(px,py-36,18,0,Math.PI*2);x.fill();x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.moveTo(px,py-18);x.lineTo(px,py+28);x.moveTo(px,py-2);x.lineTo(px-17,py+12);x.moveTo(px,py-2);x.lineTo(px+17,py+12);x.moveTo(px,py+28);x.lineTo(px-13,py+48);x.moveTo(px,py+28);x.lineTo(px+13,py+48);x.stroke();x.fillStyle='#ffdc55';x.beginPath();x.ellipse(px+22,py-45,8,12,0,0,Math.PI*2);x.fill();
+}
+function frame(t){if(!running){draw();requestAnimationFrame(frame);return}let dt=Math.min((t-last)/16||1,2);last=t;dist+=speed*.08*dt;spawn+=dt;if(spawn>38){spawn=0;spawnItem()}items.forEach(o=>{o.y+=speed*dt;if(!o.hit&&o.y>H*.77&&o.y<H*.88&&o.lane===player){o.hit=true;if(o.type==='coin')coins++;else if(jumping<15)lives--}});items=items.filter(o=>o.y<H+60&&!o.hit);if(jumping>0)jumping=Math.max(0,jumping-4*dt);document.getElementById('distance').textContent='DIST '+Math.floor(dist)+' m';document.getElementById('lives').textContent='🎈 × '+lives;document.getElementById('coins').textContent='🪙 '+coins;if(lives<=0){running=false;document.querySelector('#panel h1').textContent='GAME OVER';document.querySelector('#panel p').textContent='距離 '+Math.floor(dist)+' m ／ コイン '+coins;document.getElementById('start').textContent='もう一度';document.getElementById('overlay').style.display='flex'}draw();requestAnimationFrame(frame)}
+function move(d){player=Math.max(0,Math.min(2,player+d))}document.getElementById('left').onclick=()=>move(-1);document.getElementById('right').onclick=()=>move(1);document.getElementById('jump').onclick=()=>{if(jumping===0)jumping=70};document.getElementById('start').onclick=()=>{dist=0;lives=5;coins=0;items=[];player=1;jumping=0;running=true;last=performance.now();document.getElementById('overlay').style.display='none'};addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')move(-1);if(e.key==='ArrowRight'||e.key==='d')move(1);if(e.key===' '||e.key==='ArrowUp')jumping=70});requestAnimationFrame(frame);
+</script></body></html>

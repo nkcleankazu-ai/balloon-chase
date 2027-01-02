@@ -9,7 +9,7 @@
 <div id="controls"><button id="left">◀</button><button id="jump">⬆</button><button id="right">▶</button></div>
 <div id="overlay"><div id="panel"><h1>BALLOON CHASE</h1><p>森の谷を駆け抜けよう！<br>左右で移動、上でジャンプ。<br>丸太や岩を避けてコインを集めよう。</p><button id="start">ゲームスタート</button></div></div>
 <script>
-const c=document.getElementById('game'),x=c.getContext('2d');let W,H,player=1,dist=0,lives=5,coins=0,items=[],running=false,jumping=0,speed=5,spawn=0,last=0;
+const c=document.getElementById('game'),x=c.getContext('2d');let W,H,player=1,dist=0,lives=5,coins=0,items=[],running=false,jumping=0,speed=5,spawn=0,last=0,runTime=0;
 function resize(){W=c.width=innerWidth*devicePixelRatio;H=c.height=innerHeight*devicePixelRatio;x.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);W=innerWidth;H=innerHeight}addEventListener('resize',resize);resize();
 function laneX(l,y){let roadW=Math.min(W*.82,520)*(y/H*.7+.3);return W/2+(l-1)*roadW/3}
 function spawnItem(){let lane=Math.floor(Math.random()*3);items.push({lane,y:-30,type:Math.random()<.72?'rock':'coin',hit:false})}
@@ -21,8 +21,31 @@ for(let i=0;i<18;i++){let yy=(i*97+dist*2)% (H+80)-40;let s=20+yy/H*28;for(let s
 // road
 x.fillStyle='#b9a17b';x.beginPath();x.moveTo(W*.36,H*.36);x.lineTo(W*.64,H*.36);x.lineTo(W*.98,H);x.lineTo(W*.02,H);x.fill();x.strokeStyle='#f2dfad';x.lineWidth=3;x.setLineDash([18,18]);x.beginPath();x.moveTo(W/2,H*.36);x.lineTo(W/2,H);x.stroke();x.setLineDash([]);
 items.forEach(o=>{let yy=o.y,xx=laneX(o.lane,yy),s=15+yy/H*24;if(o.type==='coin'){x.fillStyle='#ffd447';x.beginPath();x.arc(xx,yy,s*.55,0,Math.PI*2);x.fill();x.strokeStyle='#fff0a0';x.lineWidth=3;x.stroke()}else{x.fillStyle='#685849';x.beginPath();x.ellipse(xx,yy,s,s*.65,0,0,Math.PI*2);x.fill();x.fillStyle='#9b8061';x.beginPath();x.ellipse(xx-s*.2,yy-s*.2,s*.4,s*.18,0,0,Math.PI*2);x.fill();}});
-let px=laneX(player,H*.83),py=H*.82-jumping; x.fillStyle='#e84f68';x.beginPath();x.arc(px,py-36,18,0,Math.PI*2);x.fill();x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.moveTo(px,py-18);x.lineTo(px,py+28);x.moveTo(px,py-2);x.lineTo(px-17,py+12);x.moveTo(px,py-2);x.lineTo(px+17,py+12);x.moveTo(px,py+28);x.lineTo(px-13,py+48);x.moveTo(px,py+28);x.lineTo(px+13,py+48);x.stroke();x.fillStyle='#ffdc55';x.beginPath();x.ellipse(px+22,py-45,8,12,0,0,Math.PI*2);x.fill();
+// Animated runner: body bob, alternating arms and legs, and a trailing balloon.
+let px=laneX(player,H*.83),ground=H*.82,phase=runTime*.34;
+let stride=jumping>0?0:Math.sin(phase)*13,bob=jumping>0?0:Math.abs(Math.sin(phase*2))*3;
+let py=ground-jumping-bob,headY=py-39;
+x.save();x.translate(px,0);
+x.strokeStyle='#fff';x.lineWidth=5;x.lineCap='round';x.lineJoin='round';
+// legs swing in opposite directions
+x.beginPath();x.moveTo(0,py+24);x.lineTo(-9+stride,py+43);x.lineTo(-13+stride,py+49);
+x.moveTo(0,py+24);x.lineTo(9-stride,py+43);x.lineTo(13-stride,py+49);x.stroke();
+// bright running jacket and torso
+x.fillStyle='#e84f68';x.beginPath();x.roundRect(-12,py-20,24,48,9);x.fill();
+x.strokeStyle='#f6d4bd';x.lineWidth=5;x.beginPath();
+x.moveTo(-9,py-12);x.lineTo(-17-stride*.65,py+5);
+x.moveTo(9,py-12);x.lineTo(17+stride*.65,py+5);x.stroke();
+// face and hair
+x.fillStyle='#f2c6a5';x.beginPath();x.arc(0,headY,17,0,Math.PI*2);x.fill();
+x.fillStyle='#49352c';x.beginPath();x.arc(-1,headY-5,17,Math.PI,Math.PI*2);x.lineTo(14,headY+1);x.lineTo(6,headY-2);x.lineTo(-3,headY+1);x.fill();
+x.fillStyle='#202b32';x.beginPath();x.arc(6,headY,2,0,Math.PI*2);x.fill();
+// balloon bobs above the runner
+let balloonX=25+Math.sin(phase*.7)*3,balloonY=headY-38-Math.sin(phase*1.4)*4;
+x.strokeStyle='#fff';x.lineWidth=1.5;x.beginPath();x.moveTo(8,headY-12);x.quadraticCurveTo(20,headY-23,balloonX,balloonY+13);x.stroke();
+x.fillStyle='#ffdc55';x.beginPath();x.ellipse(balloonX,balloonY,9,13,.15,0,Math.PI*2);x.fill();
+x.fillStyle='#fff2b0';x.beginPath();x.ellipse(balloonX-3,balloonY-4,2,4,-.3,0,Math.PI*2);x.fill();
+x.restore();
 }
-function frame(t){if(!running){draw();requestAnimationFrame(frame);return}let dt=Math.min((t-last)/16||1,2);last=t;dist+=speed*.08*dt;spawn+=dt;if(spawn>38){spawn=0;spawnItem()}items.forEach(o=>{o.y+=speed*dt;if(!o.hit&&o.y>H*.77&&o.y<H*.88&&o.lane===player){o.hit=true;if(o.type==='coin')coins++;else if(jumping<15)lives--}});items=items.filter(o=>o.y<H+60&&!o.hit);if(jumping>0)jumping=Math.max(0,jumping-4*dt);document.getElementById('distance').textContent='DIST '+Math.floor(dist)+' m';document.getElementById('lives').textContent='🎈 × '+lives;document.getElementById('coins').textContent='🪙 '+coins;if(lives<=0){running=false;document.querySelector('#panel h1').textContent='GAME OVER';document.querySelector('#panel p').textContent='距離 '+Math.floor(dist)+' m ／ コイン '+coins;document.getElementById('start').textContent='もう一度';document.getElementById('overlay').style.display='flex'}draw();requestAnimationFrame(frame)}
+function frame(t){if(!running){draw();requestAnimationFrame(frame);return}let dt=Math.min((t-last)/16||1,2);last=t;dist+=speed*.08*dt;runTime+=dt;spawn+=dt;if(spawn>38){spawn=0;spawnItem()}items.forEach(o=>{o.y+=speed*dt;if(!o.hit&&o.y>H*.77&&o.y<H*.88&&o.lane===player){o.hit=true;if(o.type==='coin')coins++;else if(jumping<15)lives--}});items=items.filter(o=>o.y<H+60&&!o.hit);if(jumping>0)jumping=Math.max(0,jumping-4*dt);document.getElementById('distance').textContent='DIST '+Math.floor(dist)+' m';document.getElementById('lives').textContent='🎈 × '+lives;document.getElementById('coins').textContent='🪙 '+coins;if(lives<=0){running=false;document.querySelector('#panel h1').textContent='GAME OVER';document.querySelector('#panel p').textContent='距離 '+Math.floor(dist)+' m ／ コイン '+coins;document.getElementById('start').textContent='もう一度';document.getElementById('overlay').style.display='flex'}draw();requestAnimationFrame(frame)}
 function move(d){player=Math.max(0,Math.min(2,player+d))}document.getElementById('left').onclick=()=>move(-1);document.getElementById('right').onclick=()=>move(1);document.getElementById('jump').onclick=()=>{if(jumping===0)jumping=70};document.getElementById('start').onclick=()=>{dist=0;lives=5;coins=0;items=[];player=1;jumping=0;running=true;last=performance.now();document.getElementById('overlay').style.display='none'};addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')move(-1);if(e.key==='ArrowRight'||e.key==='d')move(1);if(e.key===' '||e.key==='ArrowUp')jumping=70});requestAnimationFrame(frame);
 </script></body></html>
